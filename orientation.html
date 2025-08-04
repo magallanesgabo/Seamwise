@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Body Measurement AI - Alineación Vertical</title>
+  <style>
+    :root {
+      --rich-black: #000610ff;
+      --rich-black-2: #010818ff;
+      --oxford-blue: #011039ff;
+      --yale-blue: #0B3585ff;
+      --yinmn-blue: #4D5A92ff;
+      --royal-blue-traditional: #06226Cff;
+      --rich-black-3: #020B1Aff;
+      --midnight-blue: #051D6Dff;
+      --rich-black-4: #010614ff;
+      --level-green: #4CAF50;
+      --level-red: #f44336;
+      --level-yellow: #FFC107;
+      --level-orange: #FF9800;
+    }
+    
+    /* Fondo con gradientes */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.6;
+      z-index: -2;
+    }
+    
+    .blob-1 {
+      background: radial-gradient(circle at center, var(--yale-blue), transparent 70%);
+      width: 600px;
+      height: 600px;
+      top: -200px;
+      left: -100px;
+      animation: float 25s infinite ease-in-out;
+    }
+    
+    .blob-2 {
+      background: radial-gradient(circle at center, var(--yinmn-blue), transparent 70%);
+      width: 450px;
+      height: 450px;
+      bottom: -150px;
+      right: -50px;
+      animation: float 20s infinite ease-in-out reverse;
+    }
+    
+    .light-ray {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, rgba(77, 90, 146, 0.1), transparent 70%);
+      z-index: -1;
+      pointer-events: none;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(20px, 30px); }
+      50% { transform: translate(-20px, -20px); }
+      75% { transform: translate(-15px, 25px); }
+    }
+  
+    /* Estilos globales */
+    body {
+      margin: 0; 
+      padding: 0;
+      background-color: var(--rich-black);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #e0e7ff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    
+    .container {
+      max-width: 100%;
+      width: 100%;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    
+    /* Estilos para el nivel vertical */
+    .orientation-container {
+      background: rgba(1, 8, 24, 0.95);
+      border-radius: 20px;
+      padding: 30px;
+      max-width: 500px;
+      margin: 0 auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(77, 90, 146, 0.3);
+    }
+    
+    .orientation-title {
+      margin: 0 0 15px 0;
+      color: #4FC3F7;
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+    
+    .orientation-text {
+      color: #B0BEC5;
+      margin: 0 0 30px 0;
+      font-size: 1.1rem;
+      line-height: 1.6;
+    }
+    
+    /* Diseño del nivel vertical */
+    .level-section {
+      position: relative;
+      width: 100%;
+      margin: 30px auto;
+      padding: 20px 0;
+    }
+    
+    .vertical-level-container {
+      position: relative;
+      height: 300px;
+      width: 80px;
+      margin: 0 auto;
+      background: #2c2c40;
+      border-radius: 40px;
+      border: 1px solid var(--yinmn-blue);
+      overflow: hidden;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    }
+    
+    /* Barra de colores con gradiente */
+    .color-bar {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(to bottom, 
+        var(--level-red) 0%, 
+        var(--level-orange) 40%,
+        var(--level-yellow) 45%,
+        var(--level-green) 47.5%,
+        var(--level-green) 52.5%,
+        var(--level-yellow) 55%,
+        var(--level-orange) 60%,
+        var(--level-red) 100%
+      );
+      opacity: 0.8;
+    }
+    
+    .vertical-level-tube {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .center-line {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 2px;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateX(-50%);
+    }
+    
+    .vertical-bubble {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      background: #ffffff;
+      border-radius: 50%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      transition: top 0.2s ease-out;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: 2px solid rgba(0, 0, 0, 0.3);
+    }
+    
+    .vertical-bubble::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 10px;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 50%;
+    }
+    
+    .bubble-center {
+      width: 8px;
+      height: 8px;
+      background: #000;
+      border-radius: 50%;
+    }
+    
+    /* Marcas de nivel verticales */
+    .vertical-level-marks {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+    
+    .vertical-level-mark {
+      height: 2px;
+      width: 20px;
+      background: rgba(255, 255, 255, 0.4);
+    }
+    
+    .vertical-level-mark.center {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    
+    /* Indicadores de ángulo */
+    .angle-indicators {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      max-width: 400px;
+      margin: 25px auto 0;
+      padding: 0 10px;
+    }
+    
+    .angle-indicator {
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 1rem;
+      min-width: 150px;
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    /* Barra de progreso */
+    .progress-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      margin: 30px 0 15px;
+      overflow: hidden;
+    }
+    
+    #alignment-progress {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--yinmn-blue), var(--yale-blue));
+      transition: width 0.3s ease;
+      border-radius: 4px;
+    }
+    
+    #status-message {
+      min-height: 24px;
+      margin: 15px 0 0;
+      font-size: 1.1rem;
+      color: #B0BEC5;
+      line-height: 1.4;
+      padding: 0 10px;
+    }
+    
+    #alignment-indicator {
+      display: none;
+      margin: 20px auto 0;
+      padding: 12px 24px;
+      background: rgba(76, 175, 80, 0.2);
+      border-radius: 30px;
+      color: #4CAF50;
+      font-weight: bold;
+      font-size: 1.1rem;
+      max-width: 90%;
+      animation: alignmentPulse 1.5s infinite;
+    }
+    
+    @keyframes alignmentPulse {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.7; }
+    }
+    
+    /* Instrucciones con imágenes */
+    .instructions {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 30px;
+      flex-wrap: wrap;
+    }
+    
+    .instruction {
+      flex: 1;
+      min-width: 120px;
+      max-width: 150px;
+      background: rgba(30, 30, 40, 0.5);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .instruction img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      display: block;
+    }
+    
+    .instruction-text {
+      padding: 10px;
+      font-size: 0.85rem;
+      color: #a0b0ff;
+    }
+    
+    /* Animación para burbuja centrada */
+    @keyframes bubblePulse {
+      0% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+      70% { transform: translate(-50%, -50%) scale(1.05); box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+      100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+    }
+    
+    .optimal .vertical-bubble {
+      animation: bubblePulse 1.5s infinite;
+      box-shadow: 0 0 0 4px rgba(76, 175, 80, 0.5);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/gyronorm@2.0.6/dist/gyronorm.complete.min.js"></script>
+</head>
+<body>
+  <!-- Elementos de fondo con gradiente -->
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="light-ray"></div>
+  
+  <div class="container">
+    <div class="orientation-container">
+      <h2 class="orientation-title">Alineación Vertical</h2>
+      <p class="orientation-text">Center your device vertically</p>
+      
+      <!-- Nivel vertical con burbuja -->
+      <div class="level-section">
+        <div class="vertical-level-container" id="level-container">
+          <div class="color-bar"></div>
+          <div class="vertical-level-tube">
+            <div class="center-line"></div>
+            <div class="vertical-level-marks">
+              <div class="vertical-level-mark"></div>
+              <div class="vertical-level-mark"></div>
+              <div class="vertical-level-mark"></div>
+              <div class="vertical-level-mark center"></div>
+              <div class="vertical-level-mark"></div>
+              <div class="vertical-level-mark"></div>
+              <div class="vertical-level-mark"></div>
+            </div>
+            <div id="vertical-bubble" class="vertical-bubble">
+              <div class="bubble-center"></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="angle-indicators">
+          <div class="angle-indicator">
+            Ángulo: <span id="tilt-angle">0°</span>
+          </div>
+          <div class="angle-indicator">
+            Estado: <span id="tilt-status">Ajustando...</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="progress-container">
+        <div id="alignment-progress"></div>
+      </div>
+      
+      <div id="status-message">
+        Ajusta la inclinación frontal del dispositivo
+      </div>
+      
+      <div id="alignment-indicator">
+        <span id="countdown">3s</span> restantes para alineación completa
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------------------ Estado global ------------------
+    const REQUIRED_ALIGNMENT_TIME = 3000; // 3 segundos para alinear
+    const OPTIMAL_ANGLE = 90; // Ángulo perfectamente vertical
+    const OPTIMAL_RANGE = 5; // Rango óptimo de ±5 grados
+    
+    let gn = null;
+    let alignmentTimer = null;
+    let alignmentStartTime = 0;
+    let isInAlignmentProcess = false;
+    let currentBeta = 0;
+    
+    // Elementos del DOM
+    const verticalBubble = document.getElementById('vertical-bubble');
+    const levelContainer = document.getElementById('level-container');
+    const tiltAngle = document.getElementById('tilt-angle');
+    const tiltStatus = document.getElementById('tilt-status');
+    const alignmentProgress = document.getElementById('alignment-progress');
+    const statusMessage = document.getElementById('status-message');
+    const alignmentIndicator = document.getElementById('alignment-indicator');
+    const countdown = document.getElementById('countdown');
+    
+    // ------------------ Funciones de orientación (GyroNorm) ------------------
+    function initGyroNorm() {
+      gn = new GyroNorm();
+      gn.init({
+        frequency: 50,
+        gravityNormalized: true,
+        orientationBase: GyroNorm.GAME,
+        debug: false,
+        logger: null,
+        screenAdjusted: true
+      }).then(() => {
+        gn.start((data) => {
+          // Obtener datos de orientación
+          const beta = data.do.beta; // Inclinación frontal (90° = vertical)
+          
+          // Actualizar estado
+          currentBeta = beta;
+          
+          // Actualizar UI
+          updateBubblePosition(beta);
+          updateAngleDisplay(beta);
+          checkAlignmentStatus();
+        });
+      }).catch((e) => {
+        console.error('Error inicializando GyroNorm:', e);
+        statusMessage.textContent = 'Tu navegador no soporta detección de orientación. Usa un dispositivo móvil.';
+      });
+    }
+    
+    // Actualizar posición de la burbuja según la inclinación frontal
+    function updateBubblePosition(beta) {
+      // Calcular posición vertical de la burbuja
+      // Mapear beta [0, 180] a posición vertical [0, 100%]
+      const position = Math.max(0, Math.min(100, ((beta - 0) / 180) * 100));
+      
+      // Posición vertical de la burbuja (top como porcentaje)
+      verticalBubble.style.top = `${position}%`;
+      
+      // Actualizar clase según posición óptima
+      const deviation = Math.abs(beta - OPTIMAL_ANGLE);
+      if (deviation <= OPTIMAL_RANGE) {
+        levelContainer.classList.add('optimal');
+      } else {
+        levelContainer.classList.remove('optimal');
+      }
+    }
+    
+    // Actualizar display de ángulos
+    function updateAngleDisplay(beta) {
+      const deviation = Math.abs(beta - OPTIMAL_ANGLE);
+      tiltAngle.textContent = `${beta.toFixed(1)}°`;
+      
+      // Determinar estado de inclinación
+      if (deviation <= OPTIMAL_RANGE) {
+        tiltStatus.textContent = 'Óptimo';
+        tiltStatus.style.color = '#4CAF50';
+        tiltStatus.style.fontWeight = 'bold';
+      } else if (deviation <= OPTIMAL_RANGE * 2) {
+        tiltStatus.textContent = beta < OPTIMAL_ANGLE ? 'Ligeramente adelante' : 'Ligeramente atrás';
+        tiltStatus.style.color = '#FFC107';
+        tiltStatus.style.fontWeight = 'normal';
+      } else if (deviation <= OPTIMAL_RANGE * 3) {
+        tiltStatus.textContent = beta < OPTIMAL_ANGLE ? 'Moderadamente adelante' : 'Moderadamente atrás';
+        tiltStatus.style.color = '#FF9800';
+        tiltStatus.style.fontWeight = 'normal';
+      } else {
+        tiltStatus.textContent = beta < OPTIMAL_ANGLE ? 'Muy adelante' : 'Muy atrás';
+        tiltStatus.style.color = '#f44336';
+        tiltStatus.style.fontWeight = 'normal';
+      }
+    }
+    
+    // Verificar estado de alineación
+    function checkAlignmentStatus() {
+      const deviation = Math.abs(currentBeta - OPTIMAL_ANGLE);
+      const isAligned = deviation <= OPTIMAL_RANGE;
+      
+      if (isAligned) {
+        if (!isInAlignmentProcess) {
+          startAlignmentTimer();
+        } else {
+          const elapsed = Date.now() - alignmentStartTime;
+          const remaining = Math.max(0, REQUIRED_ALIGNMENT_TIME - elapsed);
+          const seconds = Math.ceil(remaining / 1000);
+          const progress = ((REQUIRED_ALIGNMENT_TIME - remaining) / REQUIRED_ALIGNMENT_TIME) * 100;
+          
+          alignmentProgress.style.width = `${progress}%`;
+          countdown.textContent = `${seconds}s`;
+          
+          if (remaining <= 0) {
+            completeAlignment();
+          }
+        }
+      } else {
+        if (isInAlignmentProcess) {
+          resetAlignmentTimer();
+        }
+        alignmentProgress.style.width = '0%';
+        statusMessage.textContent = 'Ajusta la inclinación frontal del dispositivo';
+      }
+    }
+    
+    // Iniciar temporizador de alineación
+    function startAlignmentTimer() {
+      if (alignmentTimer) clearInterval(alignmentTimer);
+      
+      isInAlignmentProcess = true;
+      alignmentStartTime = Date.now();
+      alignmentIndicator.style.display = 'block';
+      statusMessage.textContent = '¡Perfecto! Mantén esta posición';
+      statusMessage.style.color = '#4CAF50';
+      
+      alignmentTimer = setInterval(() => {
+        const elapsed = Date.now() - alignmentStartTime;
+        const remaining = Math.max(0, REQUIRED_ALIGNMENT_TIME - elapsed);
+        const seconds = Math.ceil(remaining / 1000);
+        const progress = ((REQUIRED_ALIGNMENT_TIME - remaining) / REQUIRED_ALIGNMENT_TIME) * 100;
+        
+        alignmentProgress.style.width = `${progress}%`;
+        countdown.textContent = `${seconds}s`;
+        
+        if (remaining <= 0) {
+          clearInterval(alignmentTimer);
+          completeAlignment();
+        }
+      }, 100);
+    }
+    
+    // Resetear temporizador de alineación
+    function resetAlignmentTimer() {
+      if (alignmentTimer) {
+        clearInterval(alignmentTimer);
+        alignmentTimer = null;
+      }
+      
+      isInAlignmentProcess = false;
+      alignmentProgress.style.width = '0%';
+      alignmentIndicator.style.display = 'none';
+      statusMessage.textContent = 'Ajusta la inclinación frontal del dispositivo';
+      statusMessage.style.color = '#B0BEC5';
+    }
+    
+    // Alineación completada
+    function completeAlignment() {
+      alignmentIndicator.style.background = 'rgba(76, 175, 80, 0.8)';
+      alignmentIndicator.style.color = '#fff';
+      countdown.textContent = '¡Alineación completa!';
+      
+      // Actualizar mensaje de estado
+      statusMessage.textContent = 'Dispositivo correctamente alineado';
+      statusMessage.style.color = '#4CAF50';
+      statusMessage.style.fontWeight = 'bold';
+      
+      // Después de 2 segundos, avanzar a la siguiente pantalla
+      setTimeout(() => {
+        alert('¡Dispositivo alineado correctamente! Procediendo a la captura de postura...');
+      }, 2000);
+    }
+    
+    // Iniciar todo al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.DeviceOrientationEvent) {
+        initGyroNorm();
+      } else {
+        statusMessage.textContent = 'Tu navegador no soporta detección de orientación. Usa un dispositivo móvil.';
+      }
+      
+      // Posicionar inicialmente la burbuja en el centro
+      updateBubblePosition(90);
+    });
+  </script>
+</body>
+</html>
