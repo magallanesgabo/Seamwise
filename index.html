@@ -1196,20 +1196,20 @@
       }
     }
     
-    // Validar altura, convertir a cm y mostrar popup de aviso antes de iniciar captura
-    function setHeightAndStart() {
+    // Validate height, convert to cm, show info popup, then explicitly request camera permission before starting
+    async function setHeightAndStart() {
       const input = document.getElementById('height-input');
       const unit = document.getElementById('height-unit');
       const help = document.getElementById('height-help');
       const val = parseFloat((input?.value || '').toString().replace(',', '.'));
       if (isNaN(val) || val <= 0) {
-        if (help) { help.textContent = 'Ingresa un valor válido de altura'; help.classList.add('error-text'); }
+        if (help) { help.textContent = 'Enter a valid height'; help.classList.add('error-text'); }
         return;
       }
       // Límites razonables: 100–250 cm o 39–98 in
       let cm = unit?.value === 'in' ? val * 2.54 : val;
       if (cm < 100 || cm > 250) {
-        if (help) { help.textContent = 'Verifica tu altura (rango sugerido 100–250 cm)'; help.classList.add('error-text'); }
+        if (help) { help.textContent = 'Check your height (suggested range 100–250 cm)'; help.classList.add('error-text'); }
         return;
       }
       if (help) { help.textContent = 'OK'; help.classList.remove('error-text'); help.style.color = '#4CAF50'; }
@@ -1221,12 +1221,48 @@
       if (popup) {
         popup.style.display = 'flex';
         const btn = document.getElementById('height-popup-btn');
-        btn?.addEventListener('click', () => {
+        btn?.addEventListener('click', async () => {
           popup.style.display = 'none';
-          startCapture();
+          const granted = await requestCameraPermission();
+          if (granted) {
+            startCapture();
+          } else {
+            alert('Camera permission is required to continue. Please allow camera access in your browser settings and try again.');
+          }
         }, { once: true });
       } else {
-        startCapture();
+        const granted = await requestCameraPermission();
+        if (granted) {
+          startCapture();
+        } else {
+          alert('Camera permission is required to continue. Please allow camera access in your browser settings and try again.');
+        }
+      }
+    }
+
+    // Explicitly prompt for camera permission and immediately release the temporary stream
+    async function requestCameraPermission() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error('MediaDevices API not supported');
+        return false;
+      }
+      // Try Permissions API if available (not supported everywhere)
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          const status = await navigator.permissions.query({ name: 'camera' });
+          if (status.state === 'granted') return true;
+          if (status.state === 'denied') return false;
+          // if 'prompt', fall through to getUserMedia to trigger browser UI
+        }
+      } catch (_) { /* ignore unsupported */ }
+
+      try {
+        const tmpStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        try { tmpStream.getTracks().forEach(t => { try { t.stop(); } catch(_){} }); } catch(_) {}
+        return true;
+      } catch (err) {
+        console.error('Camera permission request failed:', err);
+        return false;
       }
     }
 
@@ -1781,7 +1817,7 @@
         statusEl.className = 'bad';
       }
     }
-
+    
     function startCamera() {
       document.getElementById('orientation-status').style.display = 'none';
       document.getElementById('container').style.display = 'block';
@@ -1836,7 +1872,10 @@
           }, 3000);
         }).catch((err) => {
           console.error('Error starting camera:', err);
-          document.getElementById('status').textContent = 'Error accessing the camera';
+          const msg = (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError'))
+            ? 'Camera permission denied. Please allow access and try again.'
+            : 'Error accessing the camera';
+          document.getElementById('status').textContent = msg;
           document.getElementById('status').className = 'bad';
           if (cameraStartAttempts < 3) {
             cameraStartAttempts++;
