@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Body Measurement AI - Captura de Postura</title>
+  <style>
+    /* ==================== NUEVOS ESTILOS GRADIENTE Y PALETA ==================== */
+    /* Variables de color */
+    :root {
+      --rich-black: #000610ff;
+      --rich-black-2: #010818ff;
+      --oxford-blue: #011039ff;
+      --yale-blue: #0B3585ff;
+      --yinmn-blue: #4D5A92ff;
+      --royal-blue-traditional: #06226Cff;
+      --rich-black-3: #020B1Aff;
+      --midnight-blue: #051D6Dff;
+      --rich-black-4: #010614ff;
+    }
+  
+    /* Formas de gradiente complejas */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.6;
+      z-index: -2;
+    }
+    
+    .blob-1 {
+      background: radial-gradient(circle at center, var(--yale-blue), transparent 70%);
+      width: 600px;
+      height: 600px;
+      top: -200px;
+      left: -100px;
+      animation: float 25s infinite ease-in-out;
+    }
+    
+    .blob-2 {
+      background: radial-gradient(circle at center, var(--yinmn-blue), transparent 70%);
+      width: 450px;
+      height: 450px;
+      bottom: -150px;
+      right: -50px;
+      animation: float 20s infinite ease-in-out reverse;
+    }
+    
+    .blob-3 {
+      background: radial-gradient(circle at center, var(--royal-blue-traditional), transparent 70%);
+      width: 700px;
+      height: 350px;
+      top: 40%;
+      left: 20%;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      animation: float 30s infinite ease-in-out;
+    }
+    
+    .blob-4 {
+      background: radial-gradient(circle at center, var(--midnight-blue), transparent 70%);
+      width: 300px;
+      height: 300px;
+      top: 60%;
+      right: 10%;
+      animation: float 18s infinite ease-in-out;
+    }
+    
+    .blob-5 {
+      background: radial-gradient(circle at center, var(--oxford-blue), transparent 70%);
+      width: 500px;
+      height: 500px;
+      bottom: -200px;
+      left: 30%;
+      animation: float 22s infinite ease-in-out reverse;
+    }
+    
+    .light-ray {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, rgba(77, 90, 146, 0.1), transparent 70%);
+      z-index: -1;
+      pointer-events: none;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(20px, 30px); }
+      50% { transform: translate(-20px, -20px); }
+      75% { transform: translate(-15px, 25px); }
+    }
+  
+    /* ==================== ESTILOS EXISTENTES ADAPTADOS ==================== */
+    /* Reset y estilos globales */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--rich-black);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #e0e7ff;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    button {
+      font-family: inherit;
+      transition: all 0.3s ease;
+    }
+  
+    /* Contenedor principal de cámara */
+    #container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none; /* Se mostrará tras tutorial y orientación */
+      z-index: 1;
+      background-color: #000;
+      overflow: hidden;
+    }
+    video, canvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      background-color: #000;
+    }
+    #captureCanvas {
+      display: none;
+    }
+    
+    #guide-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 2;
+      overflow: hidden;
+    }
+    
+    #guide {
+      opacity: 0.9;
+      height: 80%;
+      margin-top: auto;
+    }
+    #guide-border {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      box-shadow: inset 0 0 0 15px var(--yinmn-blue);
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: box-shadow 0.3s ease;
+    }
+    #guide-border.scanning {
+      box-shadow: inset 0 0 0 15px #4CAF50;
+      animation: pulse 2s infinite;
+    }
+    #guide-border.complete {
+      box-shadow: inset 0 0 0 8px var(--yale-blue);
+    }
+    #progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: rgba(33, 150, 243, 0.3);
+      transition: height 0.1s linear;
+      z-index: -1;
+    }
+    @keyframes pulse {
+      0% { box-shadow: inset 0 0 0 15px rgba(76, 175, 80, 0.7); }
+      50% { box-shadow: inset 0 0 0 25px rgba(76, 175, 80, 0.4); }
+      100% { box-shadow: inset 0 0 0 15px rgba(76, 175, 80, 0.7); }
+    }
+    #status {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(1, 8, 24, 0.8);
+      color: #e0e7ff;
+      padding: 12px 24px;
+      border-radius: 25px;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      z-index: 20;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: all 0.3s ease;
+      backdrop-filter: blur(5px);
+    }
+    #status.good {
+      background: rgba(76, 175, 80, 0.85);
+    }
+    #status.bad {
+      background: rgba(244, 67, 54, 0.85);
+    }
+  
+    /* Pantallas de tutorial */
+    .tutorial-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      padding: 40px 20px 20px;
+      box-sizing: border-box;
+      overflow-y: auto;
+      backdrop-filter: blur(5px);
+    }
+    .tutorial-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      max-width: 400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .tutorial-title {
+      font-size: clamp(1.8rem, 6vw, 2.5rem);
+      font-weight: 700;
+      margin-bottom: 15px;
+      line-height: 1.2;
+      color: #e0e7ff;
+      background: linear-gradient(to left, var(--yinmn-blue), #e0e7ff 70%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .tutorial-subtitle {
+      font-size: clamp(1rem, 4vw, 1.3rem);
+      opacity: 0.85;
+      margin-bottom: 40px;
+      line-height: 1.4;
+      color: #a0b0ff;
+    }
+    .tutorial-step {
+      margin-bottom: 40px;
+      width: 100%;
+    }
+    .step-icon {
+      width: 120px; height: 120px;
+      margin: 0 auto 20px;
+      background: rgba(77, 90, 146, 0.2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(77, 90, 146, 0.3);
+    }
+    .step-text {
+      font-size: clamp(1rem, 4vw, 1.2rem);
+      line-height: 1.5;
+      opacity: 0.95;
+      color: #c0d0ff;
+    }
+    .tutorial-navigation {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%; max-width: 400px;
+      margin: 0 auto;
+      padding-top: 20px;
+    }
+    .nav-button {
+      background: rgba(77, 90, 146, 0.3);
+      border: 1px solid rgba(77, 90, 146, 0.4);
+      color: #e0e7ff;
+      padding: 12px 24px;
+      border-radius: 25px;
+      font-size: 16px; font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(5px);
+    }
+    .nav-button:disabled {
+      opacity: 0.5; cursor: not-allowed;
+    }
+    .nav-button:not(:disabled):hover {
+      background: rgba(77, 90, 146, 0.4);
+      transform: translateY(-2px);
+    }
+    .nav-button.primary {
+      background: rgba(77, 90, 146, 0.9);
+      color: #ffffff;
+    }
+    .nav-button.primary:not(:disabled):hover {
+      background: var(--yinmn-blue);
+    }
+    .step-indicator {
+      display: flex; gap: 8px;
+    }
+    .step-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: rgba(77, 90, 146, 0.5);
+      transition: all 0.3s ease;
+    }
+    .step-dot.active {
+      background: var(--yinmn-blue);
+      transform: scale(1.2);
+    }
+  
+    /* Pantalla de orientación */
+    .orientation-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(1, 8, 24, 0.95);
+      z-index: 2000;
+      display: none; /* Se mostrará tras tutorial */
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+      backdrop-filter: blur(5px);
+    }
+    .orientation-content {
+      max-width: 100%; width: 100%;
+      padding: 50px 20px 0px;
+      box-sizing: border-box;
+    }
+    @media (min-width: 400px) {
+      .orientation-content {
+        width: 380px;
+      }
+    }
+    .orientation-title {
+      margin: 0 0 10px 0;
+      color: #4FC3F7;
+      font-size: clamp(1.5rem, 6vw, 1.8rem);
+      line-height: 1.2;
+    }
+    .orientation-text {
+      color: #B0BEC5;
+      margin: 0 0 20px 0;
+      font-size: clamp(0.9rem, 4vw, 1.1rem);
+      line-height: 1.4;
+    }
+    .phone-container {
+      position: relative;
+      width: 100%; height: 0;
+      padding-bottom: 145%;
+      margin: 0 auto 20px;
+      perspective: 1000px;
+    }
+    .phone-outline {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(30, 30, 40, 0.7);
+      border-radius: 30px;
+      border: 1px solid var(--yinmn-blue);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .center-line {
+      position: absolute;
+      top: 0; left: 50%;
+      width: 2px; height: 100%;
+      background: rgba(255,255,255,0.1);
+      transform: translateX(-50%);
+    }
+    #phone-level {
+      position: absolute;
+      top: 50%; left: 0;
+      width: 100%; height: 3px;
+      background: #FF5252;
+      transform-origin: center;
+      transform: rotate(0deg) translateY(-50%);
+      transition: transform 0.3s ease, background-color 0.3s ease;
+    }
+    #angle-indicator {
+      position: absolute;
+      top: 15px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 0.9em;
+      white-space: nowrap;
+    }
+    #guide-arrows {
+      position: absolute;
+      bottom: 15px; left: 0;
+      width: 100%;
+      text-align: center;
+      opacity: 0.8;
+    }
+    .arrow {
+      display: none;
+      margin: 0 auto;
+      width: 24px; height: 24px;
+    }
+    .arrow.up.active,
+    .arrow.down.active {
+      display: block;
+    }
+    .progress-container {
+      width: 100%; height: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      margin: 20px 0;
+      overflow: hidden;
+    }
+    #alignment-progress {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--yinmn-blue), var(--yale-blue));
+      transition: width 0.3s ease;
+      border-radius: 4px;
+    }
+    #status-message {
+      min-height: 24px;
+      margin: 15px 0 0 0;
+      font-size: clamp(0.9rem, 4vw, 1.1rem);
+      color: #B0BEC5;
+      line-height: 1.4;
+    }
+    #alignment-indicator {
+      display: none;
+      margin: 20px auto 0;
+      padding: 10px 20px;
+      background: rgba(76, 175, 80, 0.2);
+      border-radius: 20px;
+      color: #4CAF50;
+      font-weight: bold;
+      font-size: 1.1rem;
+      max-width: 90%;
+      animation: alignmentPulse 1.5s infinite;
+    }
+    @keyframes alignmentPulse {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.7; }
+    }
+  
+    /* Pantalla de procesamiento */
+    .processing-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(1, 8, 24, 0.95);
+      color: #ffffff;
+      z-index: 2000;
+      display: none; /* Se mostrará tras captura */
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 30px;
+      box-sizing: border-box;
+      backdrop-filter: blur(10px);
+    }
+    .processing-content {
+      max-width: 90%; width: 100%;
+      max-width: 400px;
+      padding: 30px;
+      border-radius: 16px;
+      background: rgba(1, 16, 57, 0.5);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      border: 1px solid rgba(77, 90, 146, 0.3);
+    }
+    .processing-title {
+      margin-top: 20px; margin-bottom: 10px;
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      color: #4FC3F7;
+      font-weight: 600;
+    }
+    .processing-text {
+      font-size: clamp(1rem, 4vw, 1.2rem);
+      color: #B0BEC5;
+      margin-bottom: 0;
+    }
+    .loader {
+      width: 50px; height: 50px;
+      border: 6px solid rgba(255, 255, 255, 0.2);
+      border-top: 6px solid var(--yinmn-blue);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .fa-solid, .fas {
+    font-weight: 900;
+    font-size: 3em;
+    }
+  </style>
+  <!-- ===================== Dependencias ===================== -->
+  <!-- GyroNorm para orientar el móvil -->
+  <script src="https://cdn.jsdelivr.net/npm/gyronorm@2.0.6/dist/gyronorm.complete.min.js"></script>
+  <script src="/js/gyronorm.complete.min.js"></script>
+  <!-- MediaPipe Pose y utilidades (pose.js, camera_utils.js, drawing_utils.js) -->
+  <script src="/js/pose.js"></script>
+  <script src="/js/camera_utils.js"></script>
+  <script src="/js/drawing_utils.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+  <!-- ================= Elementos de fondo con gradiente ================= -->
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
+  <div class="blob blob-5"></div>
+  <div class="light-ray"></div>
+
+  <!-- ================= Pantallas de TUTORIAL ================= -->
+  <!-- 1. Bienvenida -->
+  <div id="tutorial-welcome" class="tutorial-container">
+    <div class="tutorial-content">
+      <h1 class="tutorial-title">Welcome to SeamWise</h1>
+      <p class="tutorial-subtitle">Obtén mediciones corporales precisas usando la cámara de tu móvil</p>
+      
+      <div class="tutorial-step">
+        <div class="step-icon">
+          <!-- Icono simple: persona -->
+          <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#e0e7ff" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+        <p class="step-text">Te guiaremos paso a paso para capturar tu postura y calcular medidas corporales con precisión.</p>
+      </div>
+    </div>
+    <div class="tutorial-navigation">
+      <button class="nav-button" disabled>Back</button>
+      <div class="step-indicator">
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+      </div>
+      <button class="nav-button primary" onclick="nextTutorialStep()">Next</button>
+    </div>
+  </div>
+
+  <!-- 2. Preparar el espacio -->
+  <div id="tutorial-setup" class="tutorial-container" style="display: none;">
+    <div class="tutorial-content">
+      <h1 class="tutorial-title">Prepara tu espacio</h1>
+      <p class="tutorial-subtitle">Crea el entorno ideal para mediciones precisas</p>
+      <div class="tutorial-step">
+        <div class="step-icon">
+          <!-- Icono luz -->
+          <i class="fas fa-lightbulb"></i>
+        </div>
+        <p class="step-text">Busca un área bien iluminada, preferiblemente con luz natural o iluminación brillante. Evita sombras y lugares oscuros.</p>
+      </div>
+    </div>
+    <div class="tutorial-navigation">
+      <button class="nav-button" onclick="prevTutorialStep()">Back</button>
+      <div class="step-indicator">
+        <div class="step-dot"></div>
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+      </div>
+      <button class="nav-button primary" onclick="nextTutorialStep()">Next</button>
+    </div>
+  </div>
+
+  <!-- 3. Ropa ajustada -->
+  <div id="tutorial-clothing" class="tutorial-container" style="display: none;">
+    <div class="tutorial-content">
+      <h1 class="tutorial-title">Usa ropa ajustada</h1>
+      <p class="tutorial-subtitle">La elección de tu ropa afecta la precisión</p>
+      <div class="tutorial-step">
+        <div class="step-icon">
+          <!-- Icono camiseta -->
+          <i class="fas fa-tshirt"></i>
+        </div>
+        <p class="step-text">Usa ropa ceñida como ropa deportiva, leggings o camisetas ajustadas. Evita prendas sueltas que oculten la forma de tu cuerpo.</p>
+      </div>
+    </div>
+    <div class="tutorial-navigation">
+      <button class="nav-button" onclick="prevTutorialStep()">Back</button>
+      <div class="step-indicator">
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+      </div>
+      <button class="nav-button primary" onclick="nextTutorialStep()">Next</button>
+    </div>
+  </div>
+
+  <!-- 4. Posición del teléfono -->
+  <div id="tutorial-position" class="tutorial-container" style="display: none;">
+    <div class="tutorial-content">
+      <h1 class="tutorial-title">Posición del teléfono</h1>
+      <p class="tutorial-subtitle">Posiciona el teléfono correctamente para captura precisa</p>
+      <div class="tutorial-step">
+        <div class="step-icon">
+          <!-- Icono teléfono -->
+          <i class="fas fa-mobile-alt"></i>
+        </div>
+        <p class="step-text">Busca una mesa de que el smartphone quede a la altura de tu cintura a 1 metro del suelo aproximadamente, y evita mesas bajas o muy altas </p>
+      </div>
+    </div>
+    <div class="tutorial-navigation">
+      <button class="nav-button" onclick="prevTutorialStep()">Back</button>
+      <div class="step-indicator">
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+      </div>
+      <button class="nav-button primary" onclick="nextTutorialStep()">Next</button>
+    </div>
+  </div>
+
+  <!-- 5. Postura perfecta -->
+  <div id="tutorial-pose" class="tutorial-container" style="display: none;">
+    <div class="tutorial-content">
+      <h1 class="tutorial-title">Postura perfecta</h1>
+      <p class="tutorial-subtitle">Párate de forma natural para mayor precisión</p>
+      <div class="tutorial-step">
+        <div class="step-icon">
+          <!-- Icono postura -->
+          <i class="fas fa-male"></i>
+        </div>
+        <p class="step-text">Párate erguido con los pies a la altura de los hombros, brazos estirados alejados del cuerpo unos 25° a 30°. Mira al frente y mantén la cabeza recta.</p>
+      </div>
+    </div>
+    <div class="tutorial-navigation">
+      <button class="nav-button" onclick="prevTutorialStep()">Back</button>
+      <div class="step-indicator">
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot active"></div>
+      </div>
+      <button class="nav-button primary" onclick="startCapture()">Start Capture</button>
+    </div>
+  </div> 
+
+  <!-- ================ Pantalla de orientación ================= -->
+  <div id="orientation-status" class="orientation-container">
+    <div class="orientation-content">
+      <h2 class="orientation-title">Alinea tu teléfono</h2>
+      <p id="orientation-text" class="orientation-text">Mantén el teléfono vertical y nivelado</p>
+      
+      <div class="phone-container">
+        <div class="phone-outline">
+          <div class="center-line"></div>
+          <div id="phone-level"></div>
+          <div id="angle-indicator">
+            <span id="orientation-degrees">0°</span>
+          </div>
+          <div id="guide-arrows">
+            <!-- Flecha hacia arriba -->
+            <svg id="up-arrow" class="arrow up" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                 xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 4L12 20M12 4L5 11M12 4L19 11" stroke="#4CAF50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <!-- Flecha hacia abajo -->
+            <svg id="down-arrow" class="arrow down" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                 xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 20L12 4M12 20L5 13M12 20L19 13" stroke="#4CAF50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      
+      <div class="progress-container">
+        <div id="alignment-progress"></div>
+      </div>
+      
+      <div id="status-message">
+        Mueve tu teléfono hasta que la línea sea verde
+      </div>
+      
+      <div id="alignment-indicator">
+        <span id="countdown">3s</span> restantes
+      </div>
+    </div>
+  </div>
+
+  <!-- ================ Pantalla de procesamiento ================= -->
+  <div id="processing-screen" class="processing-container">
+    <div class="processing-content">
+      <div class="loader"></div>
+      <h2 class="processing-title">Procesando tu imagen...</h2>
+      <p class="processing-text">¡Espera un momento! Estamos calculando tus medidas.</p>
+    </div>
+  </div>
+
+  <!-- ================ Interfaz de cámara ================= -->
+  <div id="container">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="output"></canvas>
+    <canvas id="captureCanvas"></canvas>
+    <div id="guide-container">
+      <div id="guide-border">
+        <div id="progress-bar"></div>
+        <img id="guide" src="front-pose.svg" alt="Front Pose Guide" />
+      </div>
+    </div>
+    <div id="status">Inicializando dispositivo...</div>
+  </div>
+
+  <!-- ================= Audios ================= -->
+  <audio id="successSound" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" type="audio/mpeg">
+  </audio>
+  <audio id="scanningSound" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/209/209-preview.mp3" type="audio/mpeg">
+  </audio>
+
+
+  <!-- ================= LÓGICA EN JAVASCRIPT ================= -->
+  <script>
+    // ------------------ Estado global y configuración ------------------
+    let currentTutorialStep = 0;
+    const tutorialSteps = ['welcome', 'setup', 'clothing', 'position', 'pose'];
+
+    const DEBUG_MODE = false; // Cambiar a true para dibujar landmarks
+    let gn = null;
+    let isDeviceOrientationReady = false;
+    let isCameraInitialized = false;
+    let alignmentTimer = null;
+    let alignmentStartTime = 0;
+    let isInAlignmentProcess = false;
+    let isPhoneAligned = false;
+    let currentAngle = 0;
+    const MIN_VERTICAL_ANGLE = 85; // Ángulo mínimo vertical
+    const MAX_VERTICAL_ANGLE = 95; // Ángulo máximo vertical
+    const REQUIRED_ALIGNMENT_TIME = 3000; // 3 segundos para alinear
+    let pose = null;
+    let camera = null;
+    let validSince = null;
+    let isScanning = false;
+    let scanSoundPlayed = false;
+    let stage = 'frontal'; // Etapa de captura frontal
+
+    // Umbrales para validar postura frontal
+    const thresholds = {
+      visibility: 0.6,
+      shoulderLevel: 0.05,
+      verticalDist: 0.2,
+      torsoAngle: 10,
+      armAngle: 15
+    };
+
+    // Elementos del DOM
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('output');
+    const ctx = canvas.getContext('2d');
+    const captureCanvas = document.getElementById('captureCanvas');
+    const captureCtx = captureCanvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const guideBorder = document.getElementById('guide-border');
+    const progressBar = document.getElementById('progress-bar');
+    const successSound = document.getElementById('successSound');
+    const scanningSound = document.getElementById('scanningSound');
+
+    // ------------------ Funciones de tutorial ------------------
+    function nextTutorialStep() {
+      if (currentTutorialStep < tutorialSteps.length - 1) {
+        document.getElementById(`tutorial-${tutorialSteps[currentTutorialStep]}`).style.display = 'none';
+        currentTutorialStep++;
+        document.getElementById(`tutorial-${tutorialSteps[currentTutorialStep]}`).style.display = 'block';
+      }
+    }
+    function prevTutorialStep() {
+      if (currentTutorialStep > 0) {
+        document.getElementById(`tutorial-${tutorialSteps[currentTutorialStep]}`).style.display = 'none';
+        currentTutorialStep--;
+        document.getElementById(`tutorial-${tutorialSteps[currentTutorialStep]}`).style.display = 'block';
+      }
+    }
+    function startCapture() {
+      // Ocultar la última pantalla de tutorial y mostrar orientación
+      document.getElementById(`tutorial-${tutorialSteps[currentTutorialStep]}`).style.display = 'none';
+      document.getElementById('orientation-status').style.display = 'flex';
+      // Iniciar GyroNorm o directamente la cámara si no está disponible
+      if (window.DeviceOrientationEvent) {
+        initGyroNorm();
+      } else {
+        console.warn('Device orientation not supported');
+        document.getElementById('orientation-text').textContent = 'Tu navegador no soporta detección de orientación. Iniciando cámara...';
+        startCamera();
+      }
+    }
+
+    // ------------------ Funciones de orientación (GyroNorm) ------------------
+    function initGyroNorm() {
+      gn = new GyroNorm();
+      gn.init({
+        frequency: 50,
+        gravityNormalized: true,
+        orientationBase: GyroNorm.GAME,
+        debug: false,
+        logger: null,
+        screenAdjusted: true
+      }).then(() => {
+        gn.start((data) => {
+          const beta = data.do.beta; // Tilt adelante/atrás
+          const gamma = data.do.gamma; // Tilt lateral
+          currentAngle = beta;
+          updateOrientationUI(beta, gamma);
+          checkPhoneAlignment();
+        });
+      }).catch((e) => {
+        console.error('Error inicializando GyroNorm:', e);
+        startCamera();
+      });
+    }
+
+    function updateOrientationUI(beta, gamma) {
+      const orientationText = document.getElementById('orientation-text');
+      const orientationDegrees = document.getElementById('orientation-degrees');
+      const phoneLevel = document.getElementById('phone-level');
+      const upArrow = document.getElementById('up-arrow');
+      const downArrow = document.getElementById('down-arrow');
+      const statusMessage = document.getElementById('status-message');
+
+      const angle = Math.round(currentAngle);
+      orientationDegrees.textContent = `${angle}°`;
+      // Rotar la línea según lateral tilt (gamma)
+      phoneLevel.style.transform = `rotate(${gamma}deg) translateY(-50%)`;
+
+      const inRange = (angle >= MIN_VERTICAL_ANGLE && angle <= MAX_VERTICAL_ANGLE);
+      if (inRange) {
+        phoneLevel.style.backgroundColor = '#4CAF50';
+        upArrow.classList.remove('active');
+        downArrow.classList.remove('active');
+        if (!isInAlignmentProcess) {
+          startAlignmentTimer();
+        } else {
+          const elapsed = Date.now() - alignmentStartTime;
+          const remaining = Math.max(0, REQUIRED_ALIGNMENT_TIME - elapsed);
+          const seconds = Math.ceil(remaining / 1000);
+          const progress = ((REQUIRED_ALIGNMENT_TIME - remaining) / REQUIRED_ALIGNMENT_TIME) * 100;
+          document.getElementById('alignment-progress').style.width = `${progress}%`;
+          if (seconds > 0) {
+            document.getElementById('countdown').textContent = `${seconds}s`;
+            statusMessage.textContent = 'Perfecto! Mantén posición';
+          }
+        }
+      } else {
+        // Fuera de rango: resetear
+        if (isInAlignmentProcess) {
+          resetAlignmentTimer();
+        }
+        phoneLevel.style.backgroundColor = '#FF5252';
+        if (angle < MIN_VERTICAL_ANGLE) {
+          upArrow.classList.add('active');
+          downArrow.classList.remove('active');
+          statusMessage.textContent = 'Inclina el teléfono hacia atrás';
+        } else {
+          upArrow.classList.remove('active');
+          downArrow.classList.add('active');
+          statusMessage.textContent = 'Inclina el teléfono hacia adelante';
+        }
+        document.getElementById('alignment-progress').style.width = '0%';
+      }
+    }
+
+    function startAlignmentTimer() {
+      if (alignmentTimer) clearInterval(alignmentTimer);
+      isInAlignmentProcess = true;
+      alignmentStartTime = Date.now();
+      document.getElementById('alignment-indicator').style.display = 'block';
+      document.getElementById('alignment-indicator').style.background = 'rgba(76, 175, 80, 0.2)';
+      document.getElementById('alignment-indicator').style.color = '#4CAF50';
+      document.getElementById('countdown').textContent = '3s';
+      alignmentTimer = setInterval(() => {
+        if (isInAlignmentProcess) {
+          const elapsed = Date.now() - alignmentStartTime;
+          const remaining = Math.max(0, REQUIRED_ALIGNMENT_TIME - elapsed);
+          const seconds = Math.ceil(remaining / 1000);
+          const progress = ((REQUIRED_ALIGNMENT_TIME - remaining) / REQUIRED_ALIGNMENT_TIME) * 100;
+          document.getElementById('alignment-progress').style.width = `${progress}%`;
+          document.getElementById('countdown').textContent = `${seconds}s`;
+          if (elapsed >= REQUIRED_ALIGNMENT_TIME) {
+            clearInterval(alignmentTimer);
+            document.getElementById('alignment-indicator').style.background = 'rgba(76, 175, 80, 0.8)';
+            document.getElementById('alignment-indicator').style.color = '#fff';
+            document.getElementById('countdown').textContent = '¡Listo!';
+            // Pequeña pausa para mostrar éxito antes de iniciar cámara
+            setTimeout(() => {
+              if (!isCameraInitialized) {
+                startCamera();
+              }
+            }, 500);
+          }
+        }
+      }, 100);
+    }
+
+    function resetAlignmentTimer() {
+      if (alignmentTimer) {
+        clearInterval(alignmentTimer);
+        alignmentTimer = null;
+      }
+      isInAlignmentProcess = false;
+      document.getElementById('alignment-progress').style.width = '0%';
+      document.getElementById('alignment-indicator').style.display = 'none';
+      document.getElementById('status-message').textContent = 'Mueve tu teléfono hasta que la línea sea verde';
+    }
+
+    function checkPhoneAlignment() {
+      const angle = Math.round(currentAngle);
+      const wasAligned = isPhoneAligned;
+      isPhoneAligned = (angle >= MIN_VERTICAL_ANGLE && angle <= MAX_VERTICAL_ANGLE);
+      if (isPhoneAligned !== wasAligned) {
+        if (isPhoneAligned) {
+          if (isCameraInitialized) {
+            document.getElementById('status').textContent = 'Ajusta tu postura según la guía';
+          }
+        } else {
+          if (isCameraInitialized) {
+            resetAlignmentTimer();
+            camera.pause();
+            document.getElementById('orientation-status').style.display = 'flex';
+            document.getElementById('status').textContent = 'Alinea tu teléfono verticalmente';
+            document.getElementById('orientation-text').textContent = 'Mantén el teléfono vertical';
+          }
+        }
+      }
+    }
+
+    // ------------------ Funciones de cámara y Pose (MediaPipe) ------------------
+    function calculateAngle(A, B, C) {
+      const ab = { x: A.x - B.x, y: A.y - B.y };
+      const cb = { x: C.x - B.x, y: C.y - B.y };
+      const dot = ab.x * cb.x + ab.y * cb.y;
+      const mag = Math.hypot(ab.x, ab.y) * Math.hypot(cb.x, cb.y);
+      return Math.acos(dot / mag) * (180 / Math.PI);
+    }
+    function fullVisible(L) {
+      // Landmarks: hombros (11, 12), caderas (23, 24), codos (13,14), muñecas (15,16), rodillas (25,26), tobillos (27,28)
+      return [11,12,13,14,15,16,23,24,25,26,27,28].every(i => L[i] && L[i].visibility >= thresholds.visibility);
+    }
+    function checkFrontal(L) {
+      if (!fullVisible(L)) return false;
+      const ls = L[11], rs = L[12], lh = L[23], rh = L[24];
+      // Verificar altura de caderas vs hombros
+      if (((lh.y + rh.y) / 2 - (ls.y + rs.y) / 2) < thresholds.verticalDist) return false;
+      if (Math.abs(ls.y - rs.y) > thresholds.shoulderLevel) return false;
+      const dx = ((lh.x + rh.x) / 2) - ((ls.x + rs.x) / 2);
+      const dy = ((lh.y + rh.y) / 2) - ((ls.y + rs.y) / 2);
+      if ((Math.atan2(Math.abs(dx), Math.abs(dy)) * 180 / Math.PI) > thresholds.torsoAngle) return false;
+      const Larm = calculateAngle(L[11], L[13], L[15]);
+      const Rarm = calculateAngle(L[12], L[14], L[16]);
+      return Math.abs(Larm - 180) < thresholds.armAngle && Math.abs(Rarm - 180) < thresholds.armAngle;
+    }
+
+    function playSound(sound) {
+      sound.currentTime = 0;
+      sound.play().catch(e => console.log('Audio play failed:', e));
+    }
+
+    function startScanning() {
+      if (!isScanning) {
+        isScanning = true;
+        guideBorder.classList.add('scanning');
+        guideBorder.classList.remove('complete');
+        statusEl.className = 'good';
+        statusEl.textContent = 'Mantén firme por 3 segundos';
+        if (!scanSoundPlayed) {
+          playSound(scanningSound);
+          scanSoundPlayed = true;
+        }
+      }
+    }
+    function stopScanning() {
+      isScanning = false;
+      scanSoundPlayed = false;
+      guideBorder.classList.remove('scanning');
+      statusEl.className = '';
+      progressBar.style.height = '0%';
+    }
+    function completeScan() {
+      isScanning = false;
+      scanSoundPlayed = false;
+      guideBorder.classList.remove('scanning');
+      guideBorder.classList.add('complete');
+      statusEl.className = 'good';
+      playSound(successSound);
+    }
+
+    function onResults(results) {
+      // Ajustar canvas
+      const width = results.image.width;
+      const height = results.image.height;
+      canvas.width = width;
+      canvas.height = height;
+      captureCanvas.width = width;
+      captureCanvas.height = height;
+
+      // Dibujar imagen de video en canvas (con espejo horizontal)
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.drawImage(results.image, -width, 0, width, height);
+      ctx.restore();
+
+      let valid = false;
+      if (results.poseLandmarks) {
+        if (DEBUG_MODE) {
+          window.drawConnectors(ctx, results.poseLandmarks, window.POSE_CONNECTIONS, { color: '#0F0', lineWidth: 4 });
+          window.drawLandmarks(ctx, results.poseLandmarks, { color: '#FF0000', lineWidth: 2 });
+        }
+        valid = checkFrontal(results.poseLandmarks);
+      }
+
+      const now = Date.now();
+      if (valid) {
+        if (!isScanning) {
+          startScanning();
+        }
+        validSince = validSince || now;
+        const elapsed = now - validSince;
+        const progress = Math.min(elapsed / REQUIRED_ALIGNMENT_TIME, 1);
+        progressBar.style.height = `${progress * 100}%`;
+
+        if (elapsed >= REQUIRED_ALIGNMENT_TIME) {
+          // Capturar imagen en canvas oculto
+          captureCtx.clearRect(0, 0, captureCanvas.width, captureCanvas.height);
+          captureCtx.save();
+          captureCtx.scale(-1, 1);
+          captureCtx.drawImage(results.image, -width, 0, width, height);
+          captureCtx.restore();
+
+          // Descargar imagen frontal
+          const link = document.createElement('a');
+          link.download = `frontal_${Date.now()}.png`;
+          link.href = captureCanvas.toDataURL('image/png');
+          link.click();
+
+          completeScan();
+          statusEl.textContent = 'Foto capturada exitosamente!';
+
+          // Ocultar cámara y guía
+          video.style.display = 'none';
+          canvas.style.display = 'none';
+          document.getElementById('guide-container').style.display = 'none';
+          document.getElementById('status').style.display = 'none';
+          document.getElementById('orientation-status').style.display = 'none';
+          // Mostrar pantalla de procesamiento
+          document.getElementById('processing-screen').style.display = 'flex';
+
+          validSince = null;
+          stage = 'done';
+
+          // Opcional: reset posterior a la captura
+          setTimeout(() => {
+            if (stage === 'done') {
+              guideBorder.classList.remove('complete');
+              statusEl.textContent = 'Ajusta a poses frontal';
+              statusEl.className = '';
+              stage = 'frontal';
+              // Para volver a mostrar la interfaz, descomenta:
+              // video.style.display = 'block';
+              // canvas.style.display = 'block';
+              // document.getElementById('guide-container').style.display = 'flex';
+              // document.getElementById('status').style.display = 'block';
+            }
+          }, 2000);
+        } else {
+          statusEl.textContent = `Mantén firme por ${(REQUIRED_ALIGNMENT_TIME - elapsed) / 1000}s`;
+        }
+      } else {
+        stopScanning();
+        validSince = null;
+        statusEl.textContent = 'Ajusta a postura frontal';
+        statusEl.className = 'bad';
+      }
+    }
+
+    function startCamera() {
+      document.getElementById('orientation-status').style.display = 'none';
+      document.getElementById('container').style.display = 'block';
+      document.getElementById('status').textContent = 'Inicializando cámara...';
+
+      pose = new window.Pose({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/${file}` });
+      pose.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+      pose.onResults(onResults);
+
+      camera = new window.Camera(video, {
+        onFrame: async () => {
+          if (isPhoneAligned) {
+            await pose.send({ image: video });
+          }
+        },
+        width: 1280,
+        height: 720,
+        facingMode: 'user',
+        video: {
+          facingMode: 'user',
+          width: { ideal: 1280, min: 1280 },
+          height: { ideal: 720, min: 720 },
+          frameRate: { ideal: 30, min: 25 }
+        }
+      });
+
+      camera.start().then(() => {
+        isCameraInitialized = true;
+        document.getElementById('status').textContent = 'Ajusta la postura según la guía';
+      }).catch((err) => {
+        console.error('Error al iniciar la cámara:', err);
+        document.getElementById('status').textContent = 'Error al acceder a la cámara';
+        document.getElementById('status').className = 'bad';
+      });
+    }
+
+    // Iniciar todo en carga de página
+    window.addEventListener('DOMContentLoaded', () => {
+      // Mostrar primer tutorial
+      document.getElementById('tutorial-welcome').style.display = 'flex';
+    });
+  </script>
+</body>
+</html>
