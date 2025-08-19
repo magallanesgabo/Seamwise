@@ -1106,6 +1106,8 @@
     let stage = 'frontal'; // Etapa de captura frontal
     let lastPoseProcessTs = 0; // Throttle procesamiento de pose
     let cameraStartAttempts = 0;
+    let poseBusy = false; // evita solapar inferencias y bloquear RAF
+    let cameraWatchdogTimer = null; // watchdog para readiness del video
 
     // Umbrales para validar postura frontal
     const thresholds = {
@@ -1766,12 +1768,6 @@
           captureCtx.drawImage(results.image, -width, 0, width, height);
           captureCtx.restore();
 
-          // Descargar imagen frontal
-          const link = document.createElement('a');
-          link.download = `frontal_${Date.now()}.png`;
-          link.href = captureCanvas.toDataURL('image/png');
-          link.click();
-
           completeScan();
           statusEl.textContent = 'Photo captured successfully!';
 
@@ -1837,39 +1833,44 @@
           onFrame: async () => {
             if (!isPhoneAligned) return;
             const now = performance.now();
-            // Throttle a ~10-12 FPS para procesamiento, manteniendo preview fluido
+            // Throttle ~10-12 FPS para procesamiento, manteniendo preview fluido
             if (now - lastPoseProcessTs < 90) return;
+            if (poseBusy) return; // evita colas de inferencia que pueden congelar el preview
+            poseBusy = true;
             lastPoseProcessTs = now;
-            await pose.send({ image: video });
+            try {
+              await pose.send({ image: video });
+            } finally {
+              poseBusy = false;
+            }
           },
           width: 1280,
           height: 720,
-          facingMode: 'user',
-          video: {
-            facingMode: 'user',
-            width: { ideal: 1280, min: 1280 },
-            height: { ideal: 720, min: 720 },
-            frameRate: { ideal: 24, max: 24 }
-          }
+          facingMode: 'user'
         });
 
         camera.start().then(() => {
           isCameraInitialized = true;
-          cameraStartAttempts = 0;
           document.getElementById('status').textContent = 'Adjust your posture according to the guide';
-          // Detener monitoreo de orientación para mejorar rendimiento mientras la cámara está activa
-          if (gn) { try { gn.stop(); } catch (e) {} gn = null; }
-
-          // Watchdog: si en 3s no hay video, reintentar
-          setTimeout(() => {
-            const hasVideo = video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
-            if (!hasVideo && cameraStartAttempts < 3) {
-              console.warn('Watchdog: video not available, retrying camera start');
+          if (gn) { gn.stop(); gn = null; }
+          // Confirmar readiness del video y limpiar watchdog si aplica
+          const clearCW = () => { if (cameraWatchdogTimer) { clearTimeout(cameraWatchdogTimer); cameraWatchdogTimer = null; } };
+          try {
+            video.addEventListener('playing', clearCW, { once: true });
+            video.addEventListener('loadeddata', clearCW, { once: true });
+          } catch(_) {}
+          // Watchdog: si en 6s no hay stream activo, reintentar
+          cameraWatchdogTimer = setTimeout(() => {
+            const stream = video.srcObject;
+            const hasActiveTracks = !!(stream && typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().some(t => t.readyState === 'live'));
+            const hasDimensions = video.videoWidth > 0 && video.videoHeight > 0;
+            if ((!hasActiveTracks || !hasDimensions) && cameraStartAttempts < 3) {
+              console.warn('Watchdog: stream not active, retrying camera start');
               try { stopCamera(); } catch (_) {}
               cameraStartAttempts++;
               initCamera();
             }
-          }, 3000);
+          }, 6000);
         }).catch((err) => {
           console.error('Error starting camera:', err);
           const msg = (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError'))
