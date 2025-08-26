@@ -1606,6 +1606,11 @@
       playSound(successSound);
     }
 
+    function getTokenFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('token');
+    }
+
     // Enviar imagen capturada y altura al servicio backend
     function sendCaptureToService() {
       return new Promise((resolve) => {
@@ -1619,16 +1624,32 @@
             form.append('image', blob, `frontal_${Date.now()}.png`);
 
             try {
-              const res = await fetch('https://t6v4bdnw-4000.use2.devtunnels.ms/measure', { method: 'POST', body: form });
+              const token = getTokenFromUrl();
+              const headers = {};
+              if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+              }
+
+              const res = await fetch('https://t6v4bdnw-4000.use2.devtunnels.ms/measure', { 
+                method: 'POST', 
+                body: form,
+                headers: headers
+              });
               const text = await res.text();
               let data = null;
               try { data = JSON.parse(text); } catch (_) { /* mantener null si no es JSON */ }
               console.log('Respuesta /measure:', res.status, data ?? text);
+
+              if ((res.status === 401 || res.status === 403) && data?.detail === "Not authenticated") {
+                showResults({ error: 'Invalid license' });
+                return;
+              }
+
               // Mostrar resultados si hay JSON válido
-              if (data && typeof data === 'object') {
+              if (res.ok && data && typeof data === 'object') {
                 showResults(data);
               } else {
-                showResults({ error: 'Invalid response from service', raw: text });
+                showResults({ error: 'Could not process the image. Please try again.' });
               }
             } catch (err) {
               console.error('Error sending to /measure:', err);
@@ -1682,7 +1703,22 @@
 
         const list = document.getElementById('results-list');
         const note = document.getElementById('results-note');
+        const title = resultsScreen?.querySelector('.processing-title');
+        const text = resultsScreen?.querySelector('.processing-text');
+
         if (list) list.innerHTML = '';
+
+        if (data.error) {
+          if (title) title.textContent = 'Error';
+          if (text) text.textContent = data.error;
+          if (note) note.textContent = 'Please check your token or contact support.';
+          if (list) list.style.display = 'none';
+          return;
+        }
+
+        if (list) list.style.display = 'grid';
+        if (title) title.textContent = 'Results';
+        if (text) text.textContent = 'These are your estimated measurements';
 
         // Filtrar y mostrar pares clave-valor numéricos principales (excluye manuales)
         const keysPreferred = ['height','waist','belly','chest','wrist','neck','arm_length','thigh','shoulder_width','hips','ankle','leg_length','inseam'];
